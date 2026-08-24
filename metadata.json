@@ -1,0 +1,6 @@
+{
+  "name": "Soulthread: Wear your soul.",
+  "description": "A specialized high-end e-commerce store for premium T-shirts by SoulThread, featuring luxury streetwear aesthetics and full Supabase cloud database integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
