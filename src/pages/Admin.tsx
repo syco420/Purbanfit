@@ -2976,6 +2976,22 @@ const Admin: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Realtime & Setup Guidance */}
+              <div className="mt-6 pt-6 border-t border-slate-800/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 text-xs text-slate-300 relative z-10">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span><strong>Realtime Publication:</strong> সুপাবেসের টেবিলে রিয়েলটাইম সক্রিয় করতে নিচের SQL স্ক্রিপ্টটি রান করুন।</span>
+                </div>
+                <a
+                  href="https://supabase.com/dashboard/project/ebaspaxsfwqwnldwsyik/sql"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 underline underline-offset-4"
+                >
+                  Open Supabase SQL Editor <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
 
             {/* Admin Password Change */}
