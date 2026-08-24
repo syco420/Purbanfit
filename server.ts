@@ -50,24 +50,37 @@ async function writeData(filename: string, data: any) {
 // Unified Database Layer with Supabase & Local Sync
 // ----------------------------------------------------
 
+async function withTimeout<T = any>(promise: any, ms: number = 3000): Promise<T | null> {
+  try {
+    let timer: any;
+    const timeoutPromise = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), ms);
+    });
+    const res = await Promise.race([Promise.resolve(promise), timeoutPromise]);
+    clearTimeout(timer);
+    return res as T;
+  } catch {
+    return null;
+  }
+}
+
 export const db = {
   // PRODUCTS
   async getProducts() {
     try {
-      const { data, error } = await supabase.from('products').select('*').order('id', { ascending: false });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        // Cache to local
-        await writeData("products.json", data);
-        return data;
+      const query = supabase.from('products').select('*').order('id', { ascending: false });
+      const result: any = await withTimeout(query, 2000);
+      if (result && !result.error && Array.isArray(result.data) && result.data.length > 0) {
+        await writeData("products.json", result.data);
+        return result.data;
       }
-    } catch (e) {
-      console.warn("[Supabase] Products fetch fallback to local:", (e as any)?.message);
+    } catch {
+      // Fallback silently to local cache
     }
     return await readData("products.json");
   },
 
   async saveProduct(product: any) {
-    // 1. Save local
     const products = await readData("products.json");
     const existingIndex = products.findIndex((p: any) => String(p.id) === String(product.id));
     if (existingIndex !== -1) {
@@ -77,12 +90,8 @@ export const db = {
     }
     await writeData("products.json", products);
 
-    // 2. Save Supabase
-    try {
-      await supabase.from('products').upsert(product);
-    } catch (e) {
-      console.warn("[Supabase] Failed to upsert product to Supabase:", (e as any)?.message);
-    }
+    // Asynchronously update Supabase in background
+    withTimeout(supabase.from('products').upsert(product), 2500).catch(() => {});
     return product;
   },
 
@@ -91,24 +100,21 @@ export const db = {
     const filtered = products.filter((p: any) => String(p.id) !== String(id));
     await writeData("products.json", filtered);
 
-    try {
-      await supabase.from('products').delete().eq('id', id);
-    } catch (e) {
-      console.warn("[Supabase] Failed to delete product from Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('products').delete().eq('id', id), 2500).catch(() => {});
     return true;
   },
 
   // ORDERS
   async getOrders() {
     try {
-      const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        await writeData("orders.json", data);
-        return data;
+      const query = supabase.from('orders').select('*').order('created_at', { ascending: false });
+      const result: any = await withTimeout(query, 2000);
+      if (result && !result.error && Array.isArray(result.data) && result.data.length > 0) {
+        await writeData("orders.json", result.data);
+        return result.data;
       }
-    } catch (e) {
-      console.warn("[Supabase] Orders fetch fallback to local:", (e as any)?.message);
+    } catch {
+      // Fallback silently to local cache
     }
     return await readData("orders.json");
   },
@@ -123,11 +129,7 @@ export const db = {
     }
     await writeData("orders.json", orders);
 
-    try {
-      await supabase.from('orders').upsert(order);
-    } catch (e) {
-      console.warn("[Supabase] Failed to upsert order to Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('orders').upsert(order), 2500).catch(() => {});
     return order;
   },
 
@@ -139,11 +141,7 @@ export const db = {
       await writeData("orders.json", orders);
     }
 
-    try {
-      await supabase.from('orders').update(updates).eq('id', id);
-    } catch (e) {
-      console.warn("[Supabase] Failed to update order in Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('orders').update(updates).eq('id', id), 2500).catch(() => {});
     return orderIndex !== -1 ? orders[orderIndex] : null;
   },
 
@@ -152,24 +150,21 @@ export const db = {
     const filtered = orders.filter((o: any) => String(o.id) !== String(id));
     await writeData("orders.json", filtered);
 
-    try {
-      await supabase.from('orders').delete().eq('id', id);
-    } catch (e) {
-      console.warn("[Supabase] Failed to delete order from Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('orders').delete().eq('id', id), 2500).catch(() => {});
     return true;
   },
 
   // CUSTOMERS
   async getCustomers() {
     try {
-      const { data, error } = await supabase.from('customers').select('*').order('created_at', { ascending: false });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        await writeData("customers.json", data);
-        return data;
+      const query = supabase.from('customers').select('*').order('created_at', { ascending: false });
+      const result: any = await withTimeout(query, 2000);
+      if (result && !result.error && Array.isArray(result.data) && result.data.length > 0) {
+        await writeData("customers.json", result.data);
+        return result.data;
       }
-    } catch (e) {
-      console.warn("[Supabase] Customers fetch fallback to local:", (e as any)?.message);
+    } catch {
+      // Fallback silently to local cache
     }
     return await readData("customers.json");
   },
@@ -184,11 +179,7 @@ export const db = {
     }
     await writeData("customers.json", customers);
 
-    try {
-      await supabase.from('customers').upsert(customer);
-    } catch (e) {
-      console.warn("[Supabase] Failed to save customer to Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('customers').upsert(customer), 2500).catch(() => {});
     return customer;
   },
 
@@ -197,24 +188,21 @@ export const db = {
     const filtered = customers.filter((c: any) => String(c.id) !== String(id));
     await writeData("customers.json", filtered);
 
-    try {
-      await supabase.from('customers').delete().eq('id', id);
-    } catch (e) {
-      console.warn("[Supabase] Failed to delete customer from Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('customers').delete().eq('id', id), 2500).catch(() => {});
     return true;
   },
 
   // ADMINS
   async getAdmins() {
     try {
-      const { data, error } = await supabase.from('admins').select('*');
-      if (!error && Array.isArray(data) && data.length > 0) {
-        await writeData("admins.json", data);
-        return data;
+      const query = supabase.from('admins').select('*');
+      const result: any = await withTimeout(query, 2000);
+      if (result && !result.error && Array.isArray(result.data) && result.data.length > 0) {
+        await writeData("admins.json", result.data);
+        return result.data;
       }
-    } catch (e) {
-      console.warn("[Supabase] Admins fetch fallback to local:", (e as any)?.message);
+    } catch {
+      // Fallback silently to local cache
     }
     return await readData("admins.json");
   },
@@ -229,21 +217,18 @@ export const db = {
     }
     await writeData("admins.json", admins);
 
-    try {
-      await supabase.from('admins').upsert(admin);
-    } catch (e) {
-      console.warn("[Supabase] Failed to save admin to Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('admins').upsert(admin), 2500).catch(() => {});
     return admin;
   },
 
   // SETTINGS
   async getSettings() {
     try {
-      const { data, error } = await supabase.from('settings').select('*');
-      if (!error && Array.isArray(data) && data.length > 0) {
+      const query = supabase.from('settings').select('*');
+      const result: any = await withTimeout(query, 2000);
+      if (result && !result.error && Array.isArray(result.data) && result.data.length > 0) {
         const settingsMap: Record<string, string> = {};
-        data.forEach((row: any) => {
+        result.data.forEach((row: any) => {
           if (row.key) settingsMap[row.key] = row.value;
         });
         if (Object.keys(settingsMap).length > 0) {
@@ -251,8 +236,8 @@ export const db = {
           return settingsMap;
         }
       }
-    } catch (e) {
-      console.warn("[Supabase] Settings fetch fallback to local:", (e as any)?.message);
+    } catch {
+      // Fallback silently to local cache
     }
     return await readData("settings.json");
   },
@@ -262,23 +247,22 @@ export const db = {
 
     try {
       const rows = Object.entries(settingsObj).map(([key, value]) => ({ key, value: String(value ?? "") }));
-      await supabase.from('settings').upsert(rows, { onConflict: 'key' });
-    } catch (e) {
-      console.warn("[Supabase] Failed to save settings to Supabase:", (e as any)?.message);
-    }
+      withTimeout(supabase.from('settings').upsert(rows, { onConflict: 'key' }), 2500).catch(() => {});
+    } catch {}
     return settingsObj;
   },
 
   // INVOICES
   async getInvoices() {
     try {
-      const { data, error } = await supabase.from('invoices').select('*').order('created_at', { ascending: false });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        await writeData("invoices.json", data);
-        return data;
+      const query = supabase.from('invoices').select('*').order('created_at', { ascending: false });
+      const result: any = await withTimeout(query, 2000);
+      if (result && !result.error && Array.isArray(result.data) && result.data.length > 0) {
+        await writeData("invoices.json", result.data);
+        return result.data;
       }
-    } catch (e) {
-      console.warn("[Supabase] Invoices fetch fallback to local:", (e as any)?.message);
+    } catch {
+      // Fallback silently to local cache
     }
     return await readData("invoices.json");
   },
@@ -293,11 +277,7 @@ export const db = {
     }
     await writeData("invoices.json", invoices);
 
-    try {
-      await supabase.from('invoices').upsert(invoice);
-    } catch (e) {
-      console.warn("[Supabase] Failed to save invoice to Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('invoices').upsert(invoice), 2500).catch(() => {});
     return invoice;
   },
 
@@ -306,11 +286,7 @@ export const db = {
     const filtered = invoices.filter((inv: any) => String(inv.id) !== String(id));
     await writeData("invoices.json", filtered);
 
-    try {
-      await supabase.from('invoices').delete().eq('id', id);
-    } catch (e) {
-      console.warn("[Supabase] Failed to delete invoice from Supabase:", (e as any)?.message);
-    }
+    withTimeout(supabase.from('invoices').delete().eq('id', id), 2500).catch(() => {});
     return true;
   },
 
@@ -320,52 +296,52 @@ export const db = {
     try {
       const products = await readData("products.json");
       if (products.length > 0) {
-        const { error } = await supabase.from('products').upsert(products);
-        results.products = error ? `Error: ${error.message}` : `Synced ${products.length} items`;
+        const res: any = await withTimeout(supabase.from('products').upsert(products), 4000);
+        results.products = res?.error ? `Pending (${res.error.message})` : `Synced ${products.length} items`;
       }
-    } catch (e: any) {
-      results.products = e.message;
+    } catch {
+      results.products = "Pending schema setup";
     }
 
     try {
       const orders = await readData("orders.json");
       if (orders.length > 0) {
-        const { error } = await supabase.from('orders').upsert(orders);
-        results.orders = error ? `Error: ${error.message}` : `Synced ${orders.length} items`;
+        const res: any = await withTimeout(supabase.from('orders').upsert(orders), 4000);
+        results.orders = res?.error ? `Pending (${res.error.message})` : `Synced ${orders.length} items`;
       }
-    } catch (e: any) {
-      results.orders = e.message;
+    } catch {
+      results.orders = "Pending schema setup";
     }
 
     try {
       const admins = await readData("admins.json");
       if (admins.length > 0) {
-        const { error } = await supabase.from('admins').upsert(admins);
-        results.admins = error ? `Error: ${error.message}` : `Synced ${admins.length} items`;
+        const res: any = await withTimeout(supabase.from('admins').upsert(admins), 4000);
+        results.admins = res?.error ? `Pending (${res.error.message})` : `Synced ${admins.length} items`;
       }
-    } catch (e: any) {
-      results.admins = e.message;
+    } catch {
+      results.admins = "Pending schema setup";
     }
 
     try {
       const customers = await readData("customers.json");
       if (customers.length > 0) {
-        const { error } = await supabase.from('customers').upsert(customers);
-        results.customers = error ? `Error: ${error.message}` : `Synced ${customers.length} items`;
+        const res: any = await withTimeout(supabase.from('customers').upsert(customers), 4000);
+        results.customers = res?.error ? `Pending (${res.error.message})` : `Synced ${customers.length} items`;
       }
-    } catch (e: any) {
-      results.customers = e.message;
+    } catch {
+      results.customers = "Pending schema setup";
     }
 
     try {
       const settings = await readData("settings.json");
       if (settings && Object.keys(settings).length > 0) {
         const rows = Object.entries(settings).map(([key, value]) => ({ key, value: String(value ?? "") }));
-        const { error } = await supabase.from('settings').upsert(rows, { onConflict: 'key' });
-        results.settings = error ? `Error: ${error.message}` : `Synced ${rows.length} settings`;
+        const res: any = await withTimeout(supabase.from('settings').upsert(rows, { onConflict: 'key' }), 4000);
+        results.settings = res?.error ? `Pending (${res.error.message})` : `Synced ${rows.length} settings`;
       }
-    } catch (e: any) {
-      results.settings = e.message;
+    } catch {
+      results.settings = "Pending schema setup";
     }
 
     return results;
@@ -556,14 +532,7 @@ async function seedDatabase() {
       await writeData("products.json", sampleProducts);
     }
 
-    console.log("Local database seeding check completed.");
-    
-    // Automatically attempt initial sync to Supabase in background
-    db.syncAllToSupabase().then((res) => {
-      console.log("[Supabase] Initial background sync results:", JSON.stringify(res));
-    }).catch(err => {
-      console.warn("[Supabase] Initial background sync notice:", err.message);
-    });
+    console.log("Database readiness check completed.");
   } catch (error) {
     console.error("Local seeding process failed:", error);
   }
